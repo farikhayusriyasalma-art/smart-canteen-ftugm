@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FT UGM — Eats & Seats Control Room</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal-box">
+        <div class="modal-icon">🛒</div>
+        <h3 id="modal-title">Konfirmasi Pesanan</h3>
+        
+        <div id="modal-step-summary">
+            <p id="modal-desc">Yakin ingin memesan <strong id="modal-item-name"></strong>?</p>
+            <div class="modal-price-row">
+                <span>Total Bayar:</span>
+                <strong id="modal-item-price" class="modal-price">Rp 0</strong>
+            </div>
+        </div>
+
+        <div class="modal-step-section">
+            <label class="modal-field-label">METODE PENGAMBILAN</label>
+            <div class="modal-btn-group">
+                <button type="button" class="opt-btn active" id="opt-ambil" onclick="setMetodePengambilan('ambil')">🚶‍♂️ Ambil Mandiri</button>
+                <button type="button" class="opt-btn" id="opt-antar" onclick="setMetodePengambilan('antar')">🚶‍♂️ Diantar Kurir</button>
+            </div>
+            
+            <div id="delivery-warning-box" class="delivery-warning hidden">
+                <strong>📢 INFO KURIR JALAN KAKI:</strong><br>
+                Estimasi 5-10 menit. Khusus area koridor / meja duduk SGLC Hub.
+            </div>
+
+            <div id="meja-input-container" class="meja-input-box hidden">
+                <label class="modal-field-label" style="margin-top: 10px;">NOMOR MEJA / AREA DUDUK:</label>
+                <input type="text" id="input-nomor-meja" placeholder="Misal: Meja 05 / Sofa Utara">
+            </div>
+        </div>
+
+        <div class="modal-step-section" style="margin-top: 12px;">
+            <label class="modal-field-label">METODE PEMBAYARAN</label>
+            <div class="modal-btn-group">
+                <button type="button" class="opt-btn active" id="opt-cash" onclick="setMetodePembayaran('Cash / Tunai')">💵 Cash</button>
+                <button type="button" class="opt-btn" id="opt-qris" onclick="setMetodePembayaran('Digital QRIS')">📱 QRIS</button>
+            </div>
+        </div>
+
+        <div class="modal-actions" style="margin-top: 20px;">
+            <button class="btn-cancel" onclick="tutupModal()">Batal</button>
+            <button class="btn-confirm" id="btn-confirm-order" onclick="konfirmasiPesan()">Bayar & Pesan</button>
+        </div>
+    </div>
+</div>
+
+<div id="modal-wa-overlay" class="modal-overlay hidden">
+    <div class="modal-box modal-wa">
+        <div class="modal-icon">📲</div>
+        <h3>Pratinjau Pesan WhatsApp</h3>
+        <div class="wa-preview">
+            <div class="wa-header">
+                <span class="wa-dot"></span>
+                <span style="font-size:0.75rem;color:#25D366;font-weight:700;">WhatsApp — FT UGM System</span>
+            </div>
+            <p id="wa-message-text" class="wa-msg"></p>
+        </div>
+        <button class="btn-confirm" onclick="tutupModalWA()" style="width:100%; margin-top:10px;">Tutup Resi</button>
+    </div>
+</div>
+
+<div class="dashboard-wrapper">
+
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-badge">FT</div>
+            <div>
+                <h2>KANTIN CONTROL ROOM</h2>
+                <div class="live-tag"><span class="blink-dot"></span> LIVE SYSTEM</div>
+            </div>
+        </div>
+
+        <div class="search-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="search-kantin" placeholder="Cari kantin..." oninput="filterKantin(this.value)">
+        </div>
+
+        <nav class="kantin-menu">
+            <span class="nav-label">DATABASE KANTIN</span>
+            <ul id="kantin-list"></ul>
+        </nav>
+
+        <div class="sidebar-legend">
+            <span class="nav-label">KEPADATAN KANTIN</span>
+            <div class="legend-row"><span class="dot-sepi"></span> Sepi (&lt;45%)</div>
+            <div class="legend-row"><span class="dot-ramai"></span> Ramai (45–79%)</div>
+            <div class="legend-row"><span class="dot-penuh"></span> Penuh (≥80%)</div>
+        </div>
+    </aside>
+
+    <main class="main-panel">
+        <header class="main-header">
+            <div class="header-left">
+                <span class="system-id">MONITORING_DEVICE // FT UGM // V3.0</span>
+                <h1 id="active-kantin-title">SGLC</h1>
+            </div>
+            <div class="header-right">
+                <div class="status-pill highlight-pill" id="live-cooking-timer">🍳 Dapur: ±7 Mnt</div>
+                <div id="badge-crowd" class="status-pill">—</div>
+                <div class="clock-box" id="live-clock">00:00:00</div>
+            </div>
+        </header>
+
+        <section class="analytics-section">
+            <div class="chart-card">
+                <div class="card-header"><h3>KEPADATAN REAL-TIME</h3></div>
+                <div class="pie-container">
+                    <div id="pie-chart" class="pie-chart-visual"></div>
+                    <div class="pie-legend">
+                        <div class="legend-item"><span class="legend-color green"></span><span>Sepi</span><strong id="pie-sepi">0</strong></div>
+                        <div class="legend-item"><span class="legend-color yellow"></span><span>Ramai</span><strong id="pie-ramai">0</strong></div>
+                        <div class="legend-item"><span class="legend-color red"></span><span>Penuh</span><strong id="pie-penuh">0</strong></div>
+                    </div>
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="card-header"><h3>VOLUME ORDER DELIVERY</h3></div>
+                <div class="bar-chart-container" id="bar-chart-wrapper"></div>
+            </div>
+        </section>
+
+        <section class="sensor-grid">
+            <div class="sensor-box" id="card-suhu">
+                <div class="sensor-top"><span class="sensor-id">S_TH_01</span><span>🌡️</span></div>
+                <h4>SUHU RUANG</h4>
+                <div class="sensor-display"><span id="txt-suhu">--.-</span><span class="unit">°C</span></div>
+                <p id="status-suhu" class="sensor-lbl">LOADING</p>
+                <div class="sensor-bar-wrap"><div class="sensor-bar" id="bar-suhu"></div></div>
+            </div>
+            <div class="sensor-box" id="card-kelembapan">
+                <div class="sensor-top"><span class="sensor-id">S_HM_02</span><span>💧</span></div>
+                <h4>KELEMBAPAN</h4>
+                <div class="sensor-display"><span id="txt-kelembapan">--</span><span class="unit">%</span></div>
+                <p id="status-kelembapan" class="sensor-lbl">LOADING</p>
+                <div class="sensor-bar-wrap"><div class="sensor-bar" id="bar-kelembapan"></div></div>
+            </div>
+            <div class="sensor-box" id="card-cahaya">
+                <div class="sensor-top"><span class="sensor-id">S_LX_03</span><span>☀️</span></div>
+                <h4>INTENSITAS CAHAYA</h4>
+                <div class="sensor-display"><span id="txt-cahaya">---</span><span class="unit">Lx</span></div>
+                <p id="status-cahaya" class="sensor-lbl">LOADING</p>
+                <div class="sensor-bar-wrap"><div class="sensor-bar" id="bar-cahaya"></div></div>
+            </div>
+            <div class="sensor-box" id="card-suara">
+                <div class="sensor-top"><span class="sensor-id">S_AC_04</span><span>🔊</span></div>
+                <h4>KEBISINGAN</h4>
+                <div class="sensor-display"><span id="txt-suara">--</span><span class="unit">dB</span></div>
+                <p id="status-suara" class="sensor-lbl">LOADING</p>
+                <div class="sensor-bar-wrap"><div class="sensor-bar" id="bar-suara"></div></div>
+            </div>
+        </section>
+
+        <section class="operational-grid">
+            <div class="op-panel">
+                <div class="op-panel-header">
+                    <div>
+                        <h3>DENAH KURSI REAL-TIME</h3>
+                        <p class="panel-desc">Status ketersediaan tempat duduk kantin</p>
+                    </div>
+                    <span id="txt-kursi-count" class="counter-badge">0/40</span>
+                </div>
+                <div class="matrix-grid" id="layout-kursi"></div>
+                <div class="matrix-legend">
+                    <span class="leg-item"><span class="leg-dot bg-green"></span> Kosong</span>
+                    <span class="leg-item"><span class="leg-dot bg-red"></span> Terisi</span>
+                </div>
+            </div>
+
+            <div class="op-panel flex-panel">
+                <div class="tracker-sub-panel">
+                    <div class="sub-panel-header">🚶‍♂️ LOG PENGANTARAN JALAN KAKI</div>
+                    <div class="delivery-list" id="live-delivery-tracker">
+                        <p class="empty-tracker">Belum ada aktivitas delivery.</p>
+                    </div>
+                </div>
+                <div class="menu-sub-panel">
+                    <div class="sub-panel-header">🍽️ MENU & HARGA</div>
+                    <div class="search-wrap search-menu">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" id="search-menu" placeholder="Cari makanan..." oninput="filterMenu(this.value)">
+                    </div>
+                    <div class="menu-scroll-container" id="daftar-menu"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="expiry-section">
+            <div class="op-panel">
+                <div class="op-panel-header">
+                    <div>
+                        <h3>📩 PUSAT PENGADUAN & KETIDAKPUASAN KONSUMEN</h3>
+                        <p class="panel-desc">Umpan balik real-time dari mahasiswa/konsumen di area Kantin</p>
+                    </div>
+                    <button class="btn-notif-wa" onclick="simulasiNotifWA()">📲 Kirim Log Komplain ke WA</button>
+                </div>
+                <div class="expiry-grid" id="expiry-grid"></div>
+            </div>
+        </section>
+
+        <footer class="ticker-footer">
+            <div class="ticker-title">LIVE FEED:</div>
+            <div class="ticker-content"><div class="ticker-text-wrapper" id="ticker-container"></div></div>
+        </footer>
+    </main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
